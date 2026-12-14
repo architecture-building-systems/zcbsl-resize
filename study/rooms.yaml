@@ -118,8 +118,8 @@ rooms:
     # added_mass_area no longer exists as a settable input at all --
     # added_mass_coverage (percent of interior surface) is the only way to
     # set it, and physics.compute() converts it to an area internally using
-    # this room's own interior surface. Both rooms share this exact 0-100%
-    # range on purpose: it is now genuinely the same question for each.
+    # this room's own interior surface. Both rooms use the same unit; the
+    # climate chamber's range is narrower (0-10%) since commit 624af51.
     # This room's interior surface is 120 m2, so 100% here is 120 m2.
     added_mass_coverage: [0.0, 100.0, 10.0]
     added_mass_thickness: [0.05, 0.50, null]
@@ -167,8 +167,8 @@ rooms:
     ramp_minutes: {values: [10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 480]}
 
     # ---- added thermal mass -------------------------------------------------
-    # Resolved 2026-09-18: same fix as the module room, and the same
-    # 0-100% coverage range, on purpose -- see that room's comment for why.
+    # Resolved 2026-09-18: same fix as the module room. Narrowed to 0-10%
+    # in commit 624af51: 100% of this room is not a buildable quantity.
     # This room's interior surface is 447.66 m2 (corrected geometry,
     # 2026-09-18), so 100% here is a very different absolute area than the
     # module room's 120 m2 -- 40% coverage is 179 m2 of pad, nowhere near

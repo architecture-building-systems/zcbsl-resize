@@ -112,7 +112,7 @@ def test_the_ramp_you_ask_for_cannot_move_the_ramp_you_can_get(module_room):
 
 def test_the_film_allowance_dominates_the_ramp(module_room):
     """And it does so mostly through interaction, which is the point."""
-    r = sensitivity.screen(module_room, targets=["fastest_ramp_minutes"], n=1024, seed=5)[
+    r = sensitivity.screen(module_room, targets=["fastest_ramp_minutes"], n=8192, seed=5)[
         "fastest_ramp_minutes"
     ]
     top = r.table().iloc[0]

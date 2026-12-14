@@ -173,10 +173,11 @@ def test_swapping_the_exchangeable_facade_is_not_an_override(config):
 def test_the_chambers_fixed_envelope_would_be_an_override(tmp_path):
     """The same key, in the room that cannot exchange it, is reported."""
     text = CONFIG.read_text(encoding="utf-8").replace(
-        "    added_mass_coverage: [0.0, 100.0, 10.0]\n    added_mass_thickness: 0.50",
+        "    added_mass_coverage: [0.0, 10.0, 2.0]\n    added_mass_thickness: 0.50",
         "    north_u_opaque: [0.05, 2.50, 0.35]\n"
-        "    added_mass_coverage: [0.0, 100.0, 10.0]\n    added_mass_thickness: 0.50",
+        "    added_mass_coverage: [0.0, 10.0, 2.0]\n    added_mass_thickness: 0.50",
     )
+    assert text != CONFIG.read_text(encoding="utf-8"), "anchor text no longer in the config"
     path = tmp_path / "chamber.yaml"
     path.write_text(text, encoding="utf-8")
     over = {o.key for o in study.load(path).rooms["climate_chamber"].overrides()}
@@ -209,17 +210,20 @@ def test_interior_area_matches_the_model(config):
         )
 
 
-def test_added_mass_is_the_same_share_of_both_rooms(config):
-    """Resolved 2026-09-18: parity is structural now, not a coincidence to check.
+def test_added_mass_is_set_as_a_share_in_both_rooms(config):
+    """Resolved 2026-09-18: parity is structural, not a coincidence to check.
 
     added_mass_area no longer exists as a settable input -- added_mass_coverage
-    (percent of interior surface) is the only way to set it, and both rooms
-    declare the identical GRID. There is no "do these two absolute-m2 ranges
-    happen to line up" question left to ask: it is the same spec values for
-    both rooms, by construction.
+    (percent of interior surface) is the only way to set it, so both rooms
+    express added mass in the same unit. The ranges themselves may differ:
+    commit 624af51 deliberately narrowed the climate chamber to 0-10 %, since
+    100 % of its 448 m2 interior is not buildable.
     """
-    specs = [room.specs["added_mass_coverage"] for room in config.rooms.values()]
-    assert len({(s.low, s.high) for s in specs}) == 1
+    for room in config.rooms.values():
+        spec = room.specs["added_mass_coverage"]
+        assert spec.low == 0.0
+        assert 0.0 < spec.high <= 100.0
+    assert "added_mass_area" not in {k for r in config.rooms.values() for k in r.specs}
 
 
 def test_equal_coverage_gives_both_rooms_the_same_speed_limit(config):
