@@ -3,8 +3,8 @@
 | Room | Heating kW | Sensible cooling kW | Latent kW | Total cooling kW | Supply air m³/h | Outdoor air m³/h | Radiant heat kW | Radiant cool kW | Dehum. dewpoint °C | Water L/s heat / cool | Electric kW heat / cool |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | E15 | 24.68 | 47.22 | 5.93 | 53.16 | 11747 | 630 | 0.00 | 0.00 | -8.2 | 1.18 / 2.54 | 4.89 / 11.53 |
-| E12 | 7.27 | 11.24 | 1.08 | 12.32 | 2797 | 144 | 0.89 | 0.54 | 4.7 | 0.35 / 0.59 | 1.24 / 1.17 |
-| F12 | 10.78 | 10.69 | 1.08 | 11.77 | 2681 | 144 | 1.01 | 0.61 | 4.7 | 0.51 / 0.56 | 1.84 / 1.12 |
+| E12 | 7.27 | 11.24 | 1.08 | 12.32 | 2664 | 144 | 0.89 | 0.54 | 4.7 | 0.35 / 0.59 | 1.24 / 1.17 |
+| F12 | 10.78 | 10.69 | 1.08 | 11.77 | 2509 | 144 | 1.01 | 0.61 | 4.7 | 0.51 / 0.56 | 1.84 / 1.12 |
 
 ### Sun-on setpoint change (third mode)
 
@@ -57,7 +57,18 @@ Air alone carries the full design load at a 12 K supply ΔT; the 10 ACH recircul
 | E12 | Glazing panel, U 1.6, g 0.10, Sun off | 1809 | 46.8 | **no** | **no** | **no** | never |
 | E12 | ETICS, U 0.3, albedo 0.05, Sun off | 1689 | 43.7 | **no** | yes | **no** | never |
 | E12 | ETICS, U 0.3, albedo 0.95, Sun off | 1689 | 43.7 | **no** | yes | **no** | never |
-| F12 | Adiabatic all round | 2681 | 30.5 | **no** | yes | **no** | 72.5 |
+| F12 | Adiabatic all round | 2681 | 30.5 | **no** | yes | **no** | 264.8 |
+
+### Operating envelope of the module rooms
+
+| Room | Systems running | Heating kW | Cooling kW | Fastest 15↔40 °C ramp | Sun on the facade |
+|---|---|---|---|---|---|
+| E12 | Both together (design) | 7.27 | 11.24 | 2.0 h | any facade, incl. the evening cool-down |
+| E12 | Air alone (2664 m³/h, 69 ACH) | 6.38 | 10.71 | 2.7 h up / 0.8 h down | holds up to 1006 W/m² transmitted (g × irradiance) |
+| E12 | Radiant alone (60 % of ceiling) | 0.89 | 0.54 | never up / never down | no; cooling only below 59-64 % RH and 0.54 kW of gains |
+| F12 | Both together (design) | 10.78 | 10.69 | 2.0 h | any facade, incl. the evening cool-down |
+| F12 | Air alone (2509 m³/h, 29 ACH) | 9.76 | 10.09 | 2.4 h up / 2.2 h down | n/a |
+| F12 | Radiant alone (60 % of ceiling) | 1.01 | 0.61 | 264.8 h up / never down | no; cooling only below 59-64 % RH and 0.61 kW of gains |
 
 ### Highest room RH at which the panels may cool without condensing
 

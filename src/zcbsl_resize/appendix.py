@@ -326,12 +326,10 @@ class Scenario:
         rad_cool = _f(op["radiant_capacity_cool"])
         heating_hold = _f(op["heating_hold"])
         cooling_hold = _f(op["cooling_hold"])
-        c_dt = _f(rp["energy_mass_j"])
-        if rad_heat > 0:
-            spare = rad_heat / m - _f(rp["heating_hold_ramp"])
-            radiant_only_ramp_h = c_dt / spare / 3600.0 if spare > 0 else float("inf")
-        else:
-            radiant_only_ramp_h = float("nan")
+        # Shortest full-span ramp the panels manage alone, with the CLT's
+        # participating depth re-evaluated at that longer ramp.
+        radiant_only_ramp_h = (_bisect_ramp_hours(self.ramp, rad_heat, "heating_ramp")
+                               if rad_heat > 0 else float("nan"))
 
         latent = _f(op["latent_design"])
         moisture_kg_h = _f(op["latent_hold"]) / 2.45e6 * 3600.0
@@ -508,3 +506,88 @@ def sun_on_changes() -> list[dict[str, Any]]:
         out += sun_on_change("E12", e12(fac, sun_w_m2=SUN_ON_FACADE_W_M2[0]), E12_DAY, design("E12"),
                              f"{fac.key}_sun{int(SUN_ON_FACADE_W_M2[0])}")
     return out
+
+
+# --------------------------------------------------------------------------
+# Operating envelope: what each module-room system can do on its own
+# --------------------------------------------------------------------------
+#
+# Decided 2026-12-14: at the extremes the radiant panels and the air system run
+# together, so the air side is sized for the design load less what the panels
+# carry. Each system alone then has a smaller envelope, and that envelope is
+# part of what the lab offers as a research facility. Capacities here carry
+# the same 15 % margin as the design figures.
+
+
+def _bisect_ramp_hours(params: ChamberParams, capacity_w: float, key: str) -> float:
+    """Shortest 15->40 C ramp (h) whose margined demand fits ``capacity_w``."""
+    def need(hours):
+        return _f(compute(params.replace(ramp_minutes=hours * 60.0))[key])
+    lo, hi = 0.05, 500.0
+    if need(hi) > capacity_w:
+        return float("inf")
+    for _ in range(60):
+        mid = (lo * hi) ** 0.5
+        if need(mid) > capacity_w:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+def operating_envelope() -> list[dict[str, Any]]:
+    """Per module room: the air side sized for simultaneous operation, and what
+    each system can do alone."""
+    m = 1.0 + MARGIN_PCT / 100.0
+    results = run()
+    changes = sun_on_changes()
+    out = []
+    for room, ramp_params, sun_params in (
+        ("E12", e12(FACADES[0], sun_w_m2=0.0), e12(FACADES[0], sun_w_m2=SUN_ON_FACADE_W_M2[0])),
+        ("F12", f12(), f12()),
+    ):
+        rs = [r for r in results if r["room"] == room]
+        heat = max(r["heating_design"] for r in rs)
+        cool = max([r["cooling_design"] for r in rs] + [c["cooling"] for c in changes if c["room"] == room])
+        rad_h, rad_c = rs[0]["radiant_capacity_heat"], rs[0]["radiant_capacity_cool"]
+        air_h, air_c = heat - rad_h, cool - rad_c
+        rho_cp_dt = RHO_AIR * CP_AIR * SUPPLY_DT
+        air_flow = max(air_h, air_c) / rho_cp_dt * 3600.0
+        volume = rs[0]["volume_m3"]
+
+        # Fastest full-span ramp on each system alone (Sun off, as any ramp).
+        ramp_air_h = _bisect_ramp_hours(ramp_params, air_h, "heating_ramp")
+        ramp_air_c = _bisect_ramp_hours(ramp_params, air_c, "cooling_ramp")
+        ramp_rad_h = _bisect_ramp_hours(ramp_params, rad_h, "heating_ramp")
+        ramp_rad_c = _bisect_ramp_hours(ramp_params, rad_c, "cooling_ramp")
+
+        # Largest Sun gain through the facade the air alone can hold at 15 C.
+        base = compute(sun_params.replace(north_irradiance=0.0))
+        base_cool = _f(base["cooling_operating"])
+        facade = 3.1 * 2.6 if room == "E12" else 0.0
+        sun_air_w_m2 = max(air_c - base_cool, 0.0) / m / facade if facade else float("nan")
+        both_c = air_c + rad_c
+        sun_both_w_m2 = max(both_c - base_cool, 0.0) / m / facade if facade else float("nan")
+
+        hold_cool_sun_off = _f(base["cooling_hold"])
+        out.append({
+            "room": room, "volume_m3": volume,
+            "design_heating": heat, "design_cooling": cool,
+            "radiant_heat": rad_h, "radiant_cool": rad_c,
+            "air_heat": air_h, "air_cool": air_c,
+            "air_flow_m3h": air_flow, "air_ach": air_flow / volume,
+            "ramp_both_h": a_ramp(rs),
+            "ramp_air_heat_h": ramp_air_h, "ramp_air_cool_h": ramp_air_c,
+            "ramp_radiant_heat_h": ramp_rad_h, "ramp_radiant_cool_h": ramp_rad_c,
+            "radiant_holds_sun_off_cooling": hold_cool_sun_off * m <= rad_c,
+            "radiant_cool_spare_w": rad_c - hold_cool_sun_off * m,
+            "sun_transmitted_air_alone_w_m2": sun_air_w_m2,
+            "sun_transmitted_both_w_m2": sun_both_w_m2,
+            "radiant_cool_max_rh_15": max_rh_for_radiant_cooling(15.0),
+            "radiant_cool_max_rh_40": max_rh_for_radiant_cooling(40.0),
+        })
+    return out
+
+
+def a_ramp(rs: list[dict[str, Any]]) -> float:
+    return rs[0]["ramp_h"]
