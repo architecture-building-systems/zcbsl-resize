@@ -28,9 +28,14 @@ def test_the_shipped_config_passes():
 
 
 def test_it_reports_added_mass_as_a_share_of_each_room():
-    """Resolved 2026-09-18: the share is a real input now, printed directly."""
+    """Resolved 2026-09-18: the share is a real input now, printed directly.
+
+    Commit 624af51 narrowed the climate chamber to 0-10 % on purpose, so each
+    room prints its own range rather than one shared one.
+    """
     out = run(CONFIG).stdout
-    assert out.count("added_mass_coverage: 0..100 %") == 2
+    assert out.count("added_mass_coverage: 0..100 %") == 1   # module room
+    assert out.count("added_mass_coverage: 0..10 %") == 1    # climate chamber
 
 
 def test_a_bad_parameter_name_is_an_error(tmp_path):
