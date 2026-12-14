@@ -55,9 +55,12 @@ def governing(results: list[dict], changes: list[dict], room: str) -> dict:
             g["heating_design"], g["heating_set_by"] = c["heating"], "Sun-on change " + c["leg"]
         if c["cooling"] > g["cooling_design"]:
             g["cooling_design"], g["cooling_set_by"] = c["cooling"], "Sun-on change " + c["leg"]
-    # Everything derived from the design duty follows it.
+    # Everything derived from the design duty follows it. At the extremes the
+    # panels and the air run together (decided 2026-12-14), so the air side
+    # carries the design less the panels' capacity.
     rho_cp_dt = 1.2 * 1005.0 * a.SUPPLY_DT
-    g["air_only_flow_m3h"] = max(g["heating_design"], g["cooling_design"]) / rho_cp_dt * 3600.0
+    g["air_only_flow_m3h"] = max(g["heating_design"] - g["radiant_capacity_heat"],
+                                 g["cooling_design"] - g["radiant_capacity_cool"]) / rho_cp_dt * 3600.0
     g["supply_air_design_m3h"] = max(g["air_only_flow_m3h"], g["recirc_m3h"], g["outdoor_air_m3h"])
     g["electric_heating"] = g["heating_design"] / g["cop_heating"]
     g["electric_cooling"] = (g["cooling_design"] + g["latent_design"]) / g["cop_cooling"]
@@ -135,6 +138,25 @@ def main() -> None:
                  f"panels at {a.RADIANT_COOL_LIMIT:.0f} W/m² cooling and {a.RADIANT_HEAT_LIMIT:.0f} W/m² heating over 60 % of the ceiling.\n\n" + table(
         ["Room", "Scenario", "Air-only flow m³/h", "Air-only ACH", "10 ACH enough?",
          "Radiant holds heating?", "Radiant holds cooling?", "Radiant-only 15→40 °C ramp, h"], rows))
+
+    env = a.operating_envelope()
+    def h(x):
+        return "never" if math.isinf(x) else f"{x:.1f} h"
+    rows = []
+    for e in env:
+        rows += [
+            [e["room"], "Both together (design)", kw(e["radiant_heat"] + e["air_heat"]), kw(e["radiant_cool"] + e["air_cool"]),
+             "2.0 h", "any facade, incl. the evening cool-down"],
+            [e["room"], f"Air alone ({e['air_flow_m3h']:.0f} m³/h, {e['air_ach']:.0f} ACH)", kw(e["air_heat"]), kw(e["air_cool"]),
+             f"{h(e['ramp_air_heat_h'])} up / {h(e['ramp_air_cool_h'])} down",
+             (f"holds up to {e['sun_transmitted_air_alone_w_m2']:.0f} W/m² transmitted (g × irradiance)" if e["room"] == "E12" else "n/a")],
+            [e["room"], "Radiant alone (60 % of ceiling)", kw(e["radiant_heat"]), kw(e["radiant_cool"]),
+             f"{h(e['ramp_radiant_heat_h'])} up / {h(e['ramp_radiant_cool_h'])} down",
+             f"no; cooling only below {e['radiant_cool_max_rh_15']:.0f}-{e['radiant_cool_max_rh_40']:.0f} % RH and "
+             f"{kw(e['radiant_cool'])} kW of gains"],
+        ]
+    parts.append("### Operating envelope of the module rooms\n\n" + table(
+        ["Room", "Systems running", "Heating kW", "Cooling kW", "Fastest 15↔40 °C ramp", "Sun on the facade"], rows))
 
     rh = [[f"{t:.0f}", f"{a.max_rh_for_radiant_cooling(t):.0f}"] for t in (15.0, 20.0, 25.0, 30.0, 35.0, 40.0)]
     parts.append("### Highest room RH at which the panels may cool without condensing\n\nChilled-water supply taken "

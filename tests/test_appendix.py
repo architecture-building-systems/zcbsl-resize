@@ -127,3 +127,11 @@ def test_e15_evening_cooldown_with_the_sun_on_by_hand():
 def test_daily_profile_legs_follow_the_points():
     legs = list(a.E15_DAY.legs())
     assert legs == [(6.0, 12.0, 0.0, 15.0), (12.0, 18.0, 15.0, 5.0)]
+
+
+def test_air_plus_radiant_is_the_design_at_the_extremes():
+    for e in a.operating_envelope():
+        assert e["air_heat"] + e["radiant_heat"] == pytest.approx(e["design_heating"])
+        assert e["air_cool"] + e["radiant_cool"] == pytest.approx(e["design_cooling"])
+        # A system alone is never faster than both together.
+        assert e["ramp_air_heat_h"] >= e["ramp_both_h"] - 1e-6
